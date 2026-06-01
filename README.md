@@ -14,14 +14,14 @@ Search your entire image collection using natural language.
 # Screenshots
 
 <p align="center">
-<img src="sample_imgs/1.jpg" width="32%"> 
-<img src="sample_imgs/2.jpg" width="32%"> 
-<img src="sample_imgs/3.jpg" width="32%"> 
+<img src="sample_imgs/(1).png" width="32%"> 
+<img src="sample_imgs/(2).png" width="32%"> 
+<img src="sample_imgs/(3).png" width="32%"> 
 </p> 
 <p align="center"> 
-<img src="sample_imgs/4.jpg" width="32%"> 
-<img src="sample_imgs/5.jpg" width="32%"> 
-<img src="sample_imgs/6.jpg" width="32%"> 
+<img src="sample_imgs/(4).png" width="32%"> 
+<img src="sample_imgs/(5).png" width="32%"> 
+<img src="sample_imgs/(6).png" width="32%"> 
 </p>
 
 ---
