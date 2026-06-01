@@ -403,8 +403,8 @@ class SpotlightSearchApp:
 
     def render_skeleton(self):
         canvas = self.result_canvas
-        start_x = 35
-        start_y = 35
+        start_x = 49
+        start_y = 49
         card_w = 255
         card_h = 150
         gap_x = 18
