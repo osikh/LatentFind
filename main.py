@@ -15,17 +15,17 @@ load_dotenv()
 
 SEARCH_SHORTCUT = os.getenv("SEARCH_SHORTCUT", "alt+/")
 
-CARD_W = 255
-CARD_H = 150
+CARD_W = 432
+CARD_H = 324
 
-GRID_COLUMNS = 3
+GRID_COLUMNS = 2
 
-INITIAL_RESULTS = 27
-LOAD_MORE_COUNT = 27
+INITIAL_RESULTS = 12
+LOAD_MORE_COUNT = 12
 
-WINDOW_WIDTH = 900
-SEARCH_HEIGHT = 110
-RESULT_HEIGHT = 620
+WINDOW_WIDTH = 930
+SEARCH_HEIGHT = 165
+RESULT_HEIGHT = 820
 
 
 class SpotlightSearchApp:
@@ -52,13 +52,14 @@ class SpotlightSearchApp:
 
         self.is_search_open = False
         self.is_loading_more = False
+        self.is_rendering = False
 
         self.all_results = []
         self.visible_results = []
 
         self.image_refs = []
 
-        self.score_threshold = 0.25
+        self.score_threshold = 0.35
 
         self.create_tray()
         self.create_hotkey()
@@ -72,15 +73,13 @@ class SpotlightSearchApp:
         draw.rectangle([14, 14, 50, 50], fill="white")
 
         menu = pystray.Menu(
-            pystray.MenuItem("Exit", self.exit_app)
-        )
+            pystray.MenuItem("Exit", self.exit_app))
 
         self.icon = pystray.Icon(
             "LatentFind",
             image,
             "LatentFind",
-            menu
-        )
+            menu)
 
         threading.Thread(
             target=self.icon.run,
@@ -90,8 +89,7 @@ class SpotlightSearchApp:
     def create_hotkey(self):
         keyboard.add_hotkey(
             SEARCH_SHORTCUT,
-            self.open_search_window
-        )
+            self.open_search_window)
 
     def exit_app(self, icon=None, item=None):
         os._exit(0)
@@ -116,8 +114,7 @@ class SpotlightSearchApp:
             points,
             smooth=True,
             splinesteps=36,
-            **kwargs
-        )
+            **kwargs)
 
     def draw_glass(self, canvas, width, height):
         self.round_rect(
@@ -127,8 +124,7 @@ class SpotlightSearchApp:
             width - 8,
             height - 10,
             fill="#c7ccd8",
-            outline=""
-        )
+            outline="")
 
         self.round_rect(
             canvas,
@@ -138,8 +134,7 @@ class SpotlightSearchApp:
             height - 16,
             fill="#eef1f7",
             outline="#d9dde7",
-            width=1
-        )
+            width=1)
 
     def open_search_window(self):
         if self.is_search_open:
@@ -155,24 +150,22 @@ class SpotlightSearchApp:
         self.search_window.overrideredirect(True)
 
         self.search_window.attributes("-topmost", True)
-        self.search_window.attributes("-alpha", 0.88)
+        self.search_window.attributes("-alpha", 0.92)
 
         self.search_window.configure(bg="#000001")
 
         self.search_window.wm_attributes(
             "-transparentcolor",
-            "#000001"
-        )
+            "#000001")
 
         screen_w = self.search_window.winfo_screenwidth()
         screen_h = self.search_window.winfo_screenheight()
 
         x = (screen_w // 2) - (width // 2)
-        y = int(screen_h * 0.18)
+        y = 50
 
         self.search_window.geometry(
-            f"{width}x{height}+{x}+{y}"
-        )
+            f"{width}x{height}+{x}+{y}")
 
         canvas = tk.Canvas(
             self.search_window,
@@ -180,8 +173,7 @@ class SpotlightSearchApp:
             height=height,
             bg="#000001",
             bd=0,
-            highlightthickness=0
-        )
+            highlightthickness=0)
 
         canvas.pack(fill="both", expand=True)
 
@@ -194,51 +186,55 @@ class SpotlightSearchApp:
 
         canvas.create_image(
             64,
-            height // 2 - 5,
-            image=self.search_icon_tk
-        )
+            48,
+            image=self.search_icon_tk)
 
         self.search_entry = tk.Entry(
             self.search_window,
             textvariable=self.search_var,
-            font=("SF Pro Display", 26),
+            font=("SF Pro Display", 28),
             bg="#eef1f7",
             fg="#9ca3af",
             insertbackground="#3f3f46",
             relief="flat",
             borderwidth=0,
-            highlightthickness=0
-        )
+            highlightthickness=0)
 
         self.search_entry.place(
             x=115,
-            y=22,
-            width=560,
-            height=45
-        )
+            y=20,
+            width=740,
+            height=56)
 
         self.search_entry.insert(
             0,
-            self.placeholder_text
-        )
+            self.placeholder_text)
 
         self.search_entry.icursor(0)
 
-        self.score_label = tk.Label(
+        slider_bg = tk.Frame(
             self.search_window,
-            text=f"{self.score_threshold:.2f}",
+            bg="#eef1f7")
+
+        slider_bg.place(
+            x=120,
+            y=110,
+            width=720,
+            height=34)
+
+        self.score_label = tk.Label(
+            slider_bg,
+            text=f"Confidence {self.score_threshold:.2f}",
             bg="#eef1f7",
             fg="#3f3f46",
-            font=("SF Pro Display", 12, "bold")
-        )
+            font=("SF Pro Display", 11, "bold"))
 
         self.score_label.place(
-            x=700,
-            y=10
-        )
+            x=8,
+            y=7)
 
         self.score_slider = tk.Scale(
-            self.search_window,
+            slider_bg,
             from_=0.0,
             to=1.0,
             resolution=0.01,
@@ -246,30 +242,27 @@ class SpotlightSearchApp:
             bg="#eef1f7",
             highlightthickness=0,
             bd=0,
-            command=self.on_threshold_change
-        )
+            troughcolor="#bcc4d4",
+            activebackground="#bcc4d4",
+            command=self.on_threshold_change)
 
         self.score_slider.set(self.score_threshold)
 
         self.score_slider.place(
-            x=680,
-            y=28,
-            width=160,
-            height=35
-        )
+            x=220,
+            y=-2,
+            width=470)
 
         self.search_window.after(
             50,
-            lambda: self.search_entry.focus_force()
-        )
+            lambda: self.search_entry.focus_force())
 
         self.search_entry.bind("<KeyPress>", self.on_key_press)
         self.search_entry.bind("<KeyRelease>", self.on_key_release)
 
         self.search_window.bind(
             "<Escape>",
-            self.close_search_window
-        )
+            self.close_search_window)
 
         self.create_result_window()
 
@@ -282,24 +275,21 @@ class SpotlightSearchApp:
         self.result_window.overrideredirect(True)
 
         self.result_window.attributes("-topmost", True)
-        self.result_window.attributes("-alpha", 0.88)
+        self.result_window.attributes("-alpha", 0.92)
 
         self.result_window.configure(bg="#000001")
 
         self.result_window.wm_attributes(
             "-transparentcolor",
-            "#000001"
-        )
+            "#000001")
 
         screen_w = self.result_window.winfo_screenwidth()
-        screen_h = self.result_window.winfo_screenheight()
 
         x = (screen_w // 2) - (width // 2)
-        y = int(screen_h * 0.18) + 130
+        y = 205
 
         self.result_window.geometry(
-            f"{width}x{height}+{x}+{y}"
-        )
+            f"{width}x{height}+{x}+{y}")
 
         bg_canvas = tk.Canvas(
             self.result_window,
@@ -307,86 +297,77 @@ class SpotlightSearchApp:
             height=height,
             bg="#000001",
             bd=0,
-            highlightthickness=0
-        )
+            highlightthickness=0)
 
         bg_canvas.place(
             x=0,
             y=0,
             relwidth=1,
-            relheight=1
-        )
+            relheight=1)
 
         self.draw_glass(
             bg_canvas,
             width,
-            height
-        )
+            height)
 
         self.result_canvas = tk.Canvas(
             self.result_window,
             bg="#eef1f7",
             bd=0,
-            highlightthickness=0
-        )
+            highlightthickness=0)
 
         self.result_canvas.place(
-            x=18,
-            y=18,
-            width=864,
-            height=584
-        )
+            x=16,
+            y=16,
+            width=890,
+            height=786)
 
         scrollbar = tk.Scrollbar(
             self.result_window,
             orient="vertical",
-            command=self.result_canvas.yview
-        )
+            command=self.result_canvas.yview)
 
         scrollbar.place(
-            x=862,
-            y=25,
-            height=560
-        )
+            x=888,
+            y=24,
+            height=760)
 
         self.result_canvas.configure(
-            yscrollcommand=scrollbar.set
-        )
+            yscrollcommand=scrollbar.set)
 
         self.grid_frame = tk.Frame(
             self.result_canvas,
-            bg="#eef1f7"
-        )
+            bg="#eef1f7")
 
         self.result_canvas.create_window(
             (0, 0),
             window=self.grid_frame,
-            anchor="nw"
-        )
+            anchor="nw")
 
         self.grid_frame.bind(
             "<Configure>",
             lambda e: self.result_canvas.configure(
-                scrollregion=self.result_canvas.bbox("all")
-            )
+                scrollregion=self.result_canvas.bbox("all"))
         )
 
         self.result_canvas.bind_all(
             "<MouseWheel>",
-            self.on_mousewheel
-        )
+            self.on_mousewheel)
 
     def on_threshold_change(self, value):
         self.score_threshold = float(value)
 
         self.score_label.config(
-            text=f"{self.score_threshold:.2f}"
-        )
+            text=f"Confidence {self.score_threshold:.2f}")
+
+        self.show_loading()
 
         query = self.search_var.get().strip()
 
         if query and query != self.placeholder_text:
-            self.debounce_search()
+            self.show_loading()
+
+        self.debounce_search()
 
     def on_key_press(self, event):
         current = self.search_entry.get()
@@ -397,8 +378,7 @@ class SpotlightSearchApp:
         self.search_entry.delete(0, tk.END)
 
         self.search_entry.config(
-            fg="#3f3f46"
-        )
+            fg="#3f3f46")
 
     def on_key_release(self, event):
         current = self.search_entry.get().strip()
@@ -408,14 +388,12 @@ class SpotlightSearchApp:
 
             self.search_entry.insert(
                 0,
-                self.placeholder_text
-            )
+                self.placeholder_text)
 
             self.search_entry.icursor(0)
 
             self.search_entry.config(
-                fg="#9ca3af"
-            )
+                fg="#9ca3af")
 
             self.clear_grid()
 
@@ -425,23 +403,23 @@ class SpotlightSearchApp:
             return
 
         self.search_entry.config(
-            fg="#3f3f46"
-        )
+            fg="#3f3f46")
 
         self.debounce_search()
 
     def debounce_search(self):
         if self.search_debounce_job:
             self.root.after_cancel(
-                self.search_debounce_job
-            )
+                self.search_debounce_job)
 
         self.search_debounce_job = self.root.after(
             250,
-            self.perform_search
-        )
+            self.perform_search)
 
     def perform_search(self):
+        if self.is_rendering:
+            return
+
         query = self.search_var.get().strip()
 
         if not query:
@@ -460,13 +438,9 @@ class SpotlightSearchApp:
         try:
             results = self.search_engine.search(
                 query=query,
-                limit=300
-            )
+                limit=300)
 
-            results = [
-                x for x in results
-                if x["score"] >= self.score_threshold
-            ]
+            results = [x for x in results if x["score"] >= self.score_threshold]
 
             self.all_results = results
             self.visible_results = results[:INITIAL_RESULTS]
@@ -474,8 +448,7 @@ class SpotlightSearchApp:
             self.root.after(
                 0,
                 lambda: self.render_results(
-                    self.visible_results
-                )
+                    self.visible_results)
             )
 
         except Exception as e:
@@ -484,12 +457,11 @@ class SpotlightSearchApp:
     def on_mousewheel(self, event):
         self.result_canvas.yview_scroll(
             -int(event.delta / 120),
-            "units"
-        )
+            "units")
 
         bottom = self.result_canvas.yview()[1]
 
-        if bottom > 0.92:
+        if bottom > 0.95:
             self.load_more_results()
 
         return "break"
@@ -507,22 +479,32 @@ class SpotlightSearchApp:
 
         next_count = current_count + LOAD_MORE_COUNT
 
-        new_items = self.all_results[
-            current_count:next_count
-        ]
+        new_items = self.all_results[current_count:next_count]
 
         self.visible_results.extend(new_items)
 
         self.root.after(
             0,
-            lambda: self.append_results(new_items)
-        )
+            lambda: self.append_results(new_items))
 
         self.is_loading_more = False
 
     def clear_grid(self):
         for widget in self.grid_frame.winfo_children():
             widget.destroy()
+
+    def show_loading(self):
+        self.clear_grid()
+
+        label = tk.Label(
+            self.grid_frame,
+            text="LOADING...",
+            bg="#eef1f7",
+            fg="#3f3f46",
+            font=("SF Pro Display", 22, "bold"))
+
+        label.pack(
+            pady=120)
 
     def open_image(self, path):
         try:
@@ -543,14 +525,12 @@ class SpotlightSearchApp:
 
         image.thumbnail(
             (CARD_W, card_h),
-            Image.LANCZOS
-        )
+            Image.LANCZOS)
 
         bg = Image.new(
             "RGB",
             (CARD_W, card_h),
-            (238, 241, 247)
-        )
+            (238, 241, 247))
 
         x = (CARD_W - image.width) // 2
         y = (card_h - image.height) // 2
@@ -565,32 +545,42 @@ class SpotlightSearchApp:
             self.grid_frame,
             image=image_tk,
             bd=0,
-            cursor="hand2"
-        )
+            cursor="hand2")
 
-        row = index // GRID_COLUMNS
-        col = index % GRID_COLUMNS
+        self.column_heights = getattr(self, "column_heights", [0, 0])
 
-        label.grid(
-            row=row,
-            column=col,
-            padx=0,
-            pady=0,
-            sticky="n"
-        )
+        col = self.column_heights.index(
+            min(self.column_heights))
+
+        x = col * CARD_W
+        y = self.column_heights[col]
+
+        label.place(
+            x=x,
+            y=y,
+            width=CARD_W,
+            height=card_h)
+
+        self.column_heights[col] += card_h
 
         label.bind(
             "<Button-1>",
-            lambda e, p=path: self.open_image(p)
-        )
+            lambda e, p=path: self.open_image(p))
 
         label.bind(
             "<MouseWheel>",
-            self.on_mousewheel
-        )
+            self.on_mousewheel)
 
     def render_results(self, results):
+        self.is_rendering = True
+
         self.clear_grid()
+
+        self.column_heights = [0, 0]
+
+        self.grid_frame.configure(
+            width=CARD_W * 2,
+            height=10000)
 
         self.image_refs.clear()
 
@@ -600,34 +590,55 @@ class SpotlightSearchApp:
                 text="NO RESULT FOUND",
                 bg="#eef1f7",
                 fg="#3f3f46",
-                font=("SF Pro Display", 22, "bold")
-            )
+                font=("SF Pro Display", 22, "bold"))
 
             label.pack(
-                pady=100
-            )
+                pady=100)
+
+            self.is_rendering = False
 
             return
 
-        for index, item in enumerate(results):
+        self.render_index = 0
+
+        self.render_batch(results)
+
+    def render_batch(self, results):
+        end = min(
+            self.render_index + 4,
+            len(results))
+
+        for index in range(
+            self.render_index,
+            end
+        ):
             try:
                 self.create_image_widget(
-                    item,
-                    index
-                )
+                    results[index],
+                    index)
 
             except Exception as e:
                 print("render err:", e)
 
+        self.render_index = end
+
+        if self.render_index < len(results):
+            self.root.after(
+                1,
+                lambda: self.render_batch(results))
+        else:
+            self.is_rendering = False
+
     def append_results(self, results):
+        self.column_heights = getattr(self, "column_heights", [0, 0])
+
         start_index = len(self.visible_results) - len(results)
 
         for offset, item in enumerate(results):
             try:
                 self.create_image_widget(
                     item,
-                    start_index + offset
-                )
+                    start_index + offset)
 
             except Exception as e:
                 print("append err:", e)
@@ -640,12 +651,12 @@ class SpotlightSearchApp:
 
         try:
             self.search_window.destroy()
-        except:
+        except Exception:
             pass
 
         try:
             self.result_window.destroy()
-        except:
+        except Exception:
             pass
 
         self.search_window = None

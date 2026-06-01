@@ -1,21 +1,17 @@
 import os
 import uuid
+
 from pathlib import Path
-from dotenv import load_dotenv
-from watchfiles import watch
-from PIL import Image
-from transformers import (
-    AutoProcessor,
-    AutoModelForCausalLM
-)
-from qdrant_client import QdrantClient
-from qdrant_client.models import (
-    Distance,
-    VectorParams,
-    PointStruct
-)
-from fastembed import TextEmbedding
+
 import torch
+
+from dotenv import load_dotenv
+from fastembed import TextEmbedding
+from PIL import Image
+from qdrant_client import QdrantClient
+from qdrant_client.models import Distance, PointStruct, VectorParams
+from transformers import AutoModelForCausalLM, AutoProcessor
+from watchfiles import watch
 
 load_dotenv()
 
@@ -31,17 +27,10 @@ SEARCH_PATHS = [
     if x.strip()
 ]
 
-QDRANT_PATH = os.getenv(
-    "QDRANT_PATH",
-    "./downloads/qdrant"
-)
+QDRANT_PATH = os.getenv("QDRANT_PATH", "./downloads/qdrant")
+COLLECTION = os.getenv("QDRANT_COLLECTION", "images")
 
-COLLECTION = os.getenv(
-    "QDRANT_COLLECTION",
-    "images"
-)
-
-device = "cuda" if torch.cuda.is_available() else "cpu"
+DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 
 processor = AutoProcessor.from_pretrained(
     "microsoft/Florence-2-base",
@@ -53,7 +42,7 @@ caption_model = AutoModelForCausalLM.from_pretrained(
     trust_remote_code=True,
     torch_dtype=torch.float32,
     attn_implementation="sdpa"
-).to(device)
+).to(DEVICE)
 
 embedder = TextEmbedding(
     model_name="jinaai/jina-embeddings-v3"
@@ -61,7 +50,12 @@ embedder = TextEmbedding(
 
 qdrant = QdrantClient(path=QDRANT_PATH)
 
-if COLLECTION not in [ x.name for x in qdrant.get_collections().collections ]:
+collections = [
+    x.name
+    for x in qdrant.get_collections().collections
+]
+
+if COLLECTION not in collections:
     qdrant.create_collection(
         collection_name=COLLECTION,
         vectors_config=VectorParams(
@@ -70,18 +64,20 @@ if COLLECTION not in [ x.name for x in qdrant.get_collections().collections ]:
         )
     )
 
+
 def is_img(p: str):
     return Path(p).suffix.lower() in IMG_EXT
+
 
 def caption(p: str):
     try:
         img = Image.open(p).convert("RGB")
 
         inputs = processor(
-            text="<MORE_DETAILED_CAPTION>",
+            text="Describe this image in rich detail including people, clothing, colors, environment, actions, objects, mood, and setting.",
             images=img,
             return_tensors="pt"
-        ).to(device)
+        ).to(DEVICE)
 
         ids = caption_model.generate(
             input_ids=inputs["input_ids"],
@@ -97,27 +93,34 @@ def caption(p: str):
         return txt.strip()
 
     except Exception as e:
-        print("caption err", e)
+        print("caption err:", e)
         return ""
+
 
 def embedding(txt: str):
     return list(
-        embedder.embed([txt])
+        embedder.embed(
+            [txt],
+            task="retrieval.passage"
+        )
     )[0].tolist()
+
 
 def upsert(p: str):
     if not os.path.exists(p):
         return
+
     if not is_img(p):
         return
-    
+
     cap = caption(p)
+
     if not cap:
         return
-    
+
+    print()
     print("IMAGE :", p)
     print("CAPTION :", cap)
-    print("-----------------------------------------------------")
 
     qdrant.upsert(
         collection_name=COLLECTION,
@@ -133,13 +136,17 @@ def upsert(p: str):
         ]
     )
 
-    print("SYNC", p)
+    print("SYNCED")
+    print("-" * 60)
+
 
 def scan():
     for base in SEARCH_PATHS:
         for root, _, files in os.walk(base):
-            for f in files:
-                upsert(os.path.join(root, f))
+            for file in files:
+                upsert(
+                    os.path.join(root, file)
+                )
 
 
 def live():

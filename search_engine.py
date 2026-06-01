@@ -1,21 +1,23 @@
 import os
+
+from dotenv import load_dotenv
 from fastembed import TextEmbedding
 from qdrant_client import QdrantClient
-from dotenv import load_dotenv
 
 load_dotenv()
 
 EMBED_MODEL = "jinaai/jina-embeddings-v3"
+
 QDRANT_PATH = os.getenv("QDRANT_PATH")
-COLLECTION_NAME = os.getenv("QDRANT_COLLECTION")
-SCORE_THRESHOLD = 0.25
+COLLECTION = os.getenv("QDRANT_COLLECTION")
+
+SCORE_THRESHOLD = 0.35
+
 
 class SearchEngine:
 
     def __init__(self):
-        self.client = QdrantClient(
-            path=QDRANT_PATH
-        )
+        self.client = QdrantClient(path=QDRANT_PATH)
 
         self.embedding_model = TextEmbedding(
             model_name=EMBED_MODEL
@@ -23,7 +25,10 @@ class SearchEngine:
 
     def embed_query(self, query: str):
         embedding = list(
-            self.embedding_model.embed([query])
+            self.embedding_model.embed(
+                [query],
+                task="retrieval.query"
+            )
         )[0]
 
         return embedding.tolist()
@@ -31,18 +36,15 @@ class SearchEngine:
     def search(self, query: str, limit: int = 30):
         query_embedding = self.embed_query(query)
 
-        print({'collection': COLLECTION_NAME, 'path': QDRANT_PATH})
-
         response = self.client.query_points(
-            collection_name=COLLECTION_NAME,
+            collection_name=COLLECTION,
             query=query_embedding,
             limit=limit
         )
 
-        points = response.points
-        formatted_results = []
+        results = []
 
-        for hit in points:
+        for hit in response.points:
             if hit.score < SCORE_THRESHOLD:
                 continue
 
@@ -50,13 +52,10 @@ class SearchEngine:
 
             path = payload.get("path")
 
-            if not path:
+            if not path or not os.path.exists(path):
                 continue
 
-            if not os.path.exists(path):
-                continue
-
-            formatted_results.append(
+            results.append(
                 {
                     "path": path,
                     "caption": payload.get("caption", ""),
@@ -64,4 +63,4 @@ class SearchEngine:
                 }
             )
 
-        return formatted_results
+        return results

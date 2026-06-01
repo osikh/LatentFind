@@ -1,33 +1,125 @@
 # LatentFind
-Now search images in your system, 100% locally hosted, 1 click setup.
 
-## Installation
+AI powered local image search using:
 
-1. Install Python 3.6+
-2. Install dependencies:
-   ```bash
-   pip install -r requirements.txt
-   ```
-3. Run the application:
-   ```bash
-   python main.py
-   ```
+* Florence-2
+* jina-embeddings-v3
+* Qdrant
+* Tkinter
 
-## Configuration
+Search your entire image collection using natural language.
 
-Configuration is managed through `.env` file:
-- `SEARCH_SHORTCUT`: Define the keyboard shortcut (default: Alt+/)
+---
 
-## Usage
+# Screenshots
 
-1. The application runs in the system tray
-2. Right-click the tray icon to exit
-3. Press `Alt+/` to open the search bar
-4. Type your search query and press Enter
-5. Results will be displayed in a 5x5 grid
-6. While searching, animated skeleton loading will be shown
+<p align="center">
+<img src="sample_imgs/1.jpg" width="32%"> 
+<img src="sample_imgs/2.jpg" width="32%"> 
+<img src="sample_imgs/3.jpg" width="32%"> 
+</p> 
+<p align="center"> 
+<img src="sample_imgs/4.jpg" width="32%"> 
+<img src="sample_imgs/5.jpg" width="32%"> 
+<img src="sample_imgs/6.jpg" width="32%"> 
+</p>
 
-## Requirements
+---
 
-- Windows OS
-- Python 3.6+
+# Features
+
+* local/offline
+* semantic image search
+* live folder watching
+* auto indexing
+* masonry UI
+* portrait + landscape aware layout
+* realtime confidence threshold
+* instant image preview
+* Windows spotlight style launcher
+
+---
+
+# Stack
+
+* Florence-2 → captions
+* jina-embeddings-v3 → embeddings
+* Qdrant → vector db
+* Tkinter → UI
+* watchfiles → live sync
+
+---
+
+# Install
+
+```bash
+conda create -n latentfind python=3.11
+conda activate latentfind
+
+pip install -r requirements.txt
+```
+
+---
+
+# Run
+
+### Initial indexing
+
+```bash
+python run.py
+```
+
+### Launch app
+
+```bash
+python main.py
+```
+
+---
+
+# .env
+
+```env
+SEARCH_SHORTCUT=alt+/
+
+QDRANT_PATH=./qdrant_data
+QDRANT_COLLECTION=images
+
+SEARCH_PATHS=C:/Users/SEXYUSER/Pictures,C:/Downloads/sample_imgs
+```
+
+---
+
+# Sample Queries
+
+* girl in airplane
+* anime character
+* red dress
+* white cat sleeping
+* cyberpunk city
+* indian wedding
+* rainy street at night
+
+---
+
+# Flow
+
+```text
+image
+↓
+Florence-2 captioning
+↓
+caption text
+↓
+jina-v3 embedding
+↓
+Qdrant vector storage
+↓
+user search
+↓
+query embedding
+↓
+semantic similarity search
+↓
+UI results
+```
