@@ -1,15 +1,5 @@
 # LatentFind
-
-A Windows system tray application with keyboard shortcut support that provides a Spotlight-like search interface.
-
-## Features
-
-- Runs in system tray with right-click menu
-- Exit option from system tray menu
-- Keyboard shortcut (Alt+/) to open search bar
-- Spotlight-style search interface
-- 5x5 image grid results display
-- Animated skeleton loading for search results
+Now search images in your system, 100% locally hosted, 1 click setup.
 
 ## Installation
 
