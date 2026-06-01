@@ -1,5 +1,5 @@
 downloads/
 qdrant_data/
 
-.env
-.devdbrc
+/.env
+/.devdbrc
