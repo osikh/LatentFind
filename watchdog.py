@@ -108,14 +108,16 @@ def embedding(txt: str):
 def upsert(p: str):
     if not os.path.exists(p):
         return
-
     if not is_img(p):
         return
-
+    
     cap = caption(p)
-
     if not cap:
         return
+    
+    print("IMAGE :", p)
+    print("CAPTION :", cap)
+    print("-----------------------------------------------------")
 
     qdrant.upsert(
         collection_name=COLLECTION,
