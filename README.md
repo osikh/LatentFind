@@ -2,10 +2,11 @@
 
 AI powered local image search using:
 
-* Florence-2
-* jina-embeddings-v3
-* Qdrant
-* Tkinter
+* Florence-2 → captions
+* jina-embeddings-v3 → embeddings
+* Qdrant → vector db
+* Tkinter → UI
+* watchfiles → live sync
 
 Search your entire image collection using natural language.
 
@@ -37,16 +38,6 @@ Search your entire image collection using natural language.
 * realtime confidence threshold
 * instant image preview
 * Windows spotlight style launcher
-
----
-
-# Stack
-
-* Florence-2 → captions
-* jina-embeddings-v3 → embeddings
-* Qdrant → vector db
-* Tkinter → UI
-* watchfiles → live sync
 
 ---
 
@@ -87,18 +78,6 @@ QDRANT_COLLECTION=images
 
 SEARCH_PATHS=C:/Users/SEXYUSER/Pictures,C:/Downloads/sample_imgs
 ```
-
----
-
-# Sample Queries
-
-* girl in airplane
-* anime character
-* red dress
-* white cat sleeping
-* cyberpunk city
-* indian wedding
-* rainy street at night
 
 ---
 
