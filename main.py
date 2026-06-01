@@ -1,5 +1,6 @@
 import os
 import threading
+import subprocess
 import tkinter as tk
 
 import keyboard
@@ -57,6 +58,8 @@ class SpotlightSearchApp:
 
         self.image_refs = []
 
+        self.score_threshold = 0.25
+
         self.create_tray()
         self.create_hotkey()
 
@@ -91,23 +94,6 @@ class SpotlightSearchApp:
         )
 
     def exit_app(self, icon=None, item=None):
-        try:
-            keyboard.unhook_all()
-        except:
-            pass
-
-        try:
-            self.icon.visible = False
-            self.icon.stop()
-        except:
-            pass
-
-        try:
-            self.root.quit()
-            self.root.destroy()
-        except:
-            pass
-
         os._exit(0)
 
     def round_rect(self, canvas, x1, y1, x2, y2, radius=45, **kwargs):
@@ -226,12 +212,10 @@ class SpotlightSearchApp:
 
         self.search_entry.place(
             x=115,
-            y=30,
-            width=730,
+            y=22,
+            width=560,
             height=45
         )
-
-        self.search_var.set("")
 
         self.search_entry.insert(
             0,
@@ -239,6 +223,40 @@ class SpotlightSearchApp:
         )
 
         self.search_entry.icursor(0)
+
+        self.score_label = tk.Label(
+            self.search_window,
+            text=f"{self.score_threshold:.2f}",
+            bg="#eef1f7",
+            fg="#3f3f46",
+            font=("SF Pro Display", 12, "bold")
+        )
+
+        self.score_label.place(
+            x=700,
+            y=10
+        )
+
+        self.score_slider = tk.Scale(
+            self.search_window,
+            from_=0.0,
+            to=1.0,
+            resolution=0.01,
+            orient="horizontal",
+            bg="#eef1f7",
+            highlightthickness=0,
+            bd=0,
+            command=self.on_threshold_change
+        )
+
+        self.score_slider.set(self.score_threshold)
+
+        self.score_slider.place(
+            x=680,
+            y=28,
+            width=160,
+            height=35
+        )
 
         self.search_window.after(
             50,
@@ -254,8 +272,6 @@ class SpotlightSearchApp:
         )
 
         self.create_result_window()
-
-        self.render_skeleton()
 
     def create_result_window(self):
         width = WINDOW_WIDTH
@@ -309,18 +325,16 @@ class SpotlightSearchApp:
 
         self.result_canvas = tk.Canvas(
             self.result_window,
-            width=width,
-            height=height,
             bg="#eef1f7",
             bd=0,
             highlightthickness=0
         )
 
         self.result_canvas.place(
-            x=20,
-            y=20,
-            width=860,
-            height=580
+            x=18,
+            y=18,
+            width=864,
+            height=584
         )
 
         scrollbar = tk.Scrollbar(
@@ -330,8 +344,8 @@ class SpotlightSearchApp:
         )
 
         scrollbar.place(
-            x=860,
-            y=30,
+            x=862,
+            y=25,
             height=560
         )
 
@@ -357,37 +371,24 @@ class SpotlightSearchApp:
             )
         )
 
-        widgets = [
-            self.result_window,
-            self.result_canvas,
-            self.grid_frame
-        ]
+        self.result_canvas.bind_all(
+            "<MouseWheel>",
+            self.on_mousewheel
+        )
 
-        for widget in widgets:
-            widget.bind_all(
-                "<MouseWheel>",
-                self.on_mousewheel
-            )
+    def on_threshold_change(self, value):
+        self.score_threshold = float(value)
+
+        self.score_label.config(
+            text=f"{self.score_threshold:.2f}"
+        )
+
+        query = self.search_var.get().strip()
+
+        if query and query != self.placeholder_text:
+            self.debounce_search()
 
     def on_key_press(self, event):
-        ignore = [
-            "Left",
-            "Right",
-            "Up",
-            "Down",
-            "Shift_L",
-            "Shift_R",
-            "Control_L",
-            "Control_R",
-            "Escape",
-            "Return",
-            "Home",
-            "End"
-        ]
-
-        if event.keysym in ignore:
-            return
-
         current = self.search_entry.get()
 
         if current != self.placeholder_text:
@@ -415,6 +416,8 @@ class SpotlightSearchApp:
             self.search_entry.config(
                 fg="#9ca3af"
             )
+
+            self.clear_grid()
 
             return
 
@@ -447,8 +450,6 @@ class SpotlightSearchApp:
         if query == self.placeholder_text:
             return
 
-        self.render_skeleton()
-
         threading.Thread(
             target=self.search_thread,
             args=(query,),
@@ -462,16 +463,20 @@ class SpotlightSearchApp:
                 limit=300
             )
 
+            results = [
+                x for x in results
+                if x["score"] >= self.score_threshold
+            ]
+
             self.all_results = results
             self.visible_results = results[:INITIAL_RESULTS]
 
-            if results:
-                self.root.after(
-                    0,
-                    lambda: self.render_results(
-                        self.visible_results
-                    )
+            self.root.after(
+                0,
+                lambda: self.render_results(
+                    self.visible_results
                 )
+            )
 
         except Exception as e:
             print("search err:", e)
@@ -502,10 +507,15 @@ class SpotlightSearchApp:
 
         next_count = current_count + LOAD_MORE_COUNT
 
-        self.visible_results = self.all_results[:next_count]
+        new_items = self.all_results[
+            current_count:next_count
+        ]
 
-        self.render_results(
-            self.visible_results
+        self.visible_results.extend(new_items)
+
+        self.root.after(
+            0,
+            lambda: self.append_results(new_items)
         )
 
         self.is_loading_more = False
@@ -514,75 +524,113 @@ class SpotlightSearchApp:
         for widget in self.grid_frame.winfo_children():
             widget.destroy()
 
-    def render_skeleton(self):
-        self.clear_grid()
+    def open_image(self, path):
+        try:
+            os.startfile(path)
+        except:
+            subprocess.Popen(path, shell=True)
 
-        for row in range(9):
-            for col in range(3):
+    def create_image_widget(self, item, index):
+        path = item["path"]
 
-                frame = tk.Frame(
-                    self.grid_frame,
-                    width=CARD_W,
-                    height=CARD_H,
-                    bg="#d7dce5"
-                )
+        image = Image.open(path)
 
-                frame.grid(
-                    row=row,
-                    column=col,
-                    padx=9,
-                    pady=9
-                )
+        img_w, img_h = image.size
 
-                frame.grid_propagate(False)
+        is_portrait = img_h > img_w
 
-                frame.bind(
-                    "<MouseWheel>",
-                    self.on_mousewheel
-                )
+        card_h = CARD_H * 2 if is_portrait else CARD_H
+
+        image.thumbnail(
+            (CARD_W, card_h),
+            Image.LANCZOS
+        )
+
+        bg = Image.new(
+            "RGB",
+            (CARD_W, card_h),
+            (238, 241, 247)
+        )
+
+        x = (CARD_W - image.width) // 2
+        y = (card_h - image.height) // 2
+
+        bg.paste(image, (x, y))
+
+        image_tk = ImageTk.PhotoImage(bg)
+
+        self.image_refs.append(image_tk)
+
+        label = tk.Label(
+            self.grid_frame,
+            image=image_tk,
+            bd=0,
+            cursor="hand2"
+        )
+
+        row = index // GRID_COLUMNS
+        col = index % GRID_COLUMNS
+
+        label.grid(
+            row=row,
+            column=col,
+            padx=0,
+            pady=0,
+            sticky="n"
+        )
+
+        label.bind(
+            "<Button-1>",
+            lambda e, p=path: self.open_image(p)
+        )
+
+        label.bind(
+            "<MouseWheel>",
+            self.on_mousewheel
+        )
 
     def render_results(self, results):
         self.clear_grid()
 
         self.image_refs.clear()
 
+        if not results:
+            label = tk.Label(
+                self.grid_frame,
+                text="NO RESULT FOUND",
+                bg="#eef1f7",
+                fg="#3f3f46",
+                font=("SF Pro Display", 22, "bold")
+            )
+
+            label.pack(
+                pady=100
+            )
+
+            return
+
         for index, item in enumerate(results):
-
-            row = index // GRID_COLUMNS
-            col = index % GRID_COLUMNS
-
             try:
-                image = Image.open(item["path"])
-
-                image = image.resize(
-                    (CARD_W, CARD_H),
-                    Image.LANCZOS
-                )
-
-                image_tk = ImageTk.PhotoImage(image)
-
-                self.image_refs.append(image_tk)
-
-                label = tk.Label(
-                    self.grid_frame,
-                    image=image_tk,
-                    bd=0
-                )
-
-                label.grid(
-                    row=row,
-                    column=col,
-                    padx=9,
-                    pady=9
-                )
-
-                label.bind(
-                    "<MouseWheel>",
-                    self.on_mousewheel
+                self.create_image_widget(
+                    item,
+                    index
                 )
 
             except Exception as e:
                 print("render err:", e)
+
+    def append_results(self, results):
+        start_index = len(self.visible_results) - len(results)
+
+        for offset, item in enumerate(results):
+            try:
+                self.create_image_widget(
+                    item,
+                    start_index + offset
+                )
+
+            except Exception as e:
+                print("append err:", e)
 
     def close_search_window(self, event=None):
         if not self.is_search_open:

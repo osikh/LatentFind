@@ -8,7 +8,7 @@ load_dotenv()
 EMBED_MODEL = "jinaai/jina-embeddings-v3"
 QDRANT_PATH = os.getenv("QDRANT_PATH")
 COLLECTION_NAME = os.getenv("QDRANT_COLLECTION")
-SCORE_THRESHOLD = 0.55
+SCORE_THRESHOLD = 0.25
 
 class SearchEngine:
 
@@ -40,7 +40,6 @@ class SearchEngine:
         )
 
         points = response.points
-
         formatted_results = []
 
         for hit in points:
@@ -64,7 +63,5 @@ class SearchEngine:
                     "score": round(hit.score, 4)
                 }
             )
-
-        print(formatted_results)
 
         return formatted_results
